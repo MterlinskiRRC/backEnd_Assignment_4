@@ -1,6 +1,12 @@
 import { Request, Response, NextFunction } from "express";
+import { DecodedIdToken } from "firebase-admin/auth";
 import { UnauthorizedError } from "../errors/BaseError";
 import { AuthUser, UserRole } from "../types/auth";
+import {
+  getFirebaseAdminAuth,
+  getRoleFromDecodedToken,
+  isFirebaseAdminConfigured
+} from "../../../config/firebaseAdmin";
 
 const tokenRoleMap: Record<string, UserRole> = {
   "officer-token-abc123": "officer",
@@ -30,6 +36,39 @@ export function authenticate(
   }
 
   const token = authHeader.substring("Bearer ".length).trim();
+
+  if (isFirebaseAdminConfigured()) {
+    getFirebaseAdminAuth()
+      .verifyIdToken(token)
+      .then((decodedToken: DecodedIdToken) => {
+        const role = getRoleFromDecodedToken(decodedToken);
+
+        if (!role) {
+          return next(
+            new UnauthorizedError(
+              "Unauthorized: Missing or invalid user role",
+              "ROLE_INVALID"
+            )
+          );
+        }
+
+        req.user = {
+          uid: decodedToken.uid,
+          email: decodedToken.email ?? "",
+          role
+        };
+
+        next();
+      })
+      .catch(() => {
+        next(
+          new UnauthorizedError("Unauthorized: Invalid token", "TOKEN_INVALID")
+        );
+      });
+
+    return;
+  }
+
   const role = tokenRoleMap[token];
 
   if (!role) {
