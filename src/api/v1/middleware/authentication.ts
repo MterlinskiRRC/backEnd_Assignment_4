@@ -5,8 +5,7 @@ import { getErrorCode, getErrorMessage } from "../utils/errorUtils";
 import { AuthUser } from "../types/auth";
 import {
   getFirebaseAdminAuth,
-  getRoleFromDecodedToken,
-  isFirebaseAdminConfigured
+  getRoleFromDecodedToken
 } from "../../../config/firebaseAdmin";
 
 function getBearerToken(authHeader?: string): string | undefined {
@@ -51,13 +50,6 @@ export async function authenticate(
       throw new AuthenticationError(
         "Unauthorized: No token provided",
         "TOKEN_NOT_FOUND"
-      );
-    }
-
-    if (!isFirebaseAdminConfigured()) {
-      throw new AuthenticationError(
-        "Unauthorized: Firebase Admin is not configured",
-        "FIREBASE_ADMIN_NOT_CONFIGURED"
       );
     }
 

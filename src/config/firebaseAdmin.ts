@@ -2,37 +2,35 @@ import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
 import {
-    initializeApp,
-    cert,
-    getApps,
-    App,
-    ServiceAccount
+  initializeApp,
+  cert,
+  getApps,
+  ServiceAccount
 } from "firebase-admin/app";
 import { getAuth, Auth, DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore, Firestore } from "firebase-admin/firestore";
 import { UserRole, VALID_USER_ROLES } from "../api/v1/types/auth";
 
 type RawServiceAccount = Partial<ServiceAccount> & {
-    project_id?: string;
-    client_email?: string;
-    private_key?: string;
+  project_id?: string;
+  client_email?: string;
+  private_key?: string;
 };
 
 type FirebaseContext = {
-    app: App;
-    auth: Auth;
-    db: Firestore;
+  auth: Auth;
+  db: Firestore;
 };
 
 function parseRole(value: unknown): UserRole | null {
-    if (typeof value !== "string") {
-        return null;
-    }
+  if (typeof value !== "string") {
+    return null;
+  }
 
-    return VALID_USER_ROLES.find((role) => role === value) ?? null;
+  return VALID_USER_ROLES.find((role) => role === value) ?? null;
 }
 
-function resolveServiceAccountPath(): string | null {
+function getServiceAccountPath(): string | null {
     const envPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
     if (envPath && fs.existsSync(envPath)) {
         return envPath;
@@ -44,6 +42,10 @@ function resolveServiceAccountPath(): string | null {
     }
 
     return null;
+}
+
+function parseServiceAccountJson(json: string): ServiceAccount | null {
+    return normalizeServiceAccount(JSON.parse(json) as RawServiceAccount);
 }
 
 function normalizeServiceAccount(parsed: RawServiceAccount): ServiceAccount | null {
@@ -59,20 +61,18 @@ function normalizeServiceAccount(parsed: RawServiceAccount): ServiceAccount | nu
 }
 
 function loadServiceAccount(): ServiceAccount | null {
-    const inlineJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const inlineJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 
-    if (inlineJson) {
-        return normalizeServiceAccount(JSON.parse(inlineJson) as RawServiceAccount);
-    }
+  if (inlineJson) {
+    return parseServiceAccountJson(inlineJson);
+  }
 
-    const serviceAccountPath = resolveServiceAccountPath();
+    const serviceAccountPath = getServiceAccountPath();
     if (!serviceAccountPath) {
         return null;
     }
 
-    return normalizeServiceAccount(
-        JSON.parse(fs.readFileSync(serviceAccountPath, "utf8")) as RawServiceAccount
-    );
+    return parseServiceAccountJson(fs.readFileSync(serviceAccountPath, "utf8"));
 }
 
 function getRequiredContext(): FirebaseContext {
@@ -85,18 +85,19 @@ function getRequiredContext(): FirebaseContext {
     return context;
 }
 
+function assertConfiguredFirebase(): void {
+    getRequiredContext();
+}
+
 function createFirebaseContext(): FirebaseContext | null {
     const serviceAccount = loadServiceAccount();
     if (!serviceAccount) {
         return null;
     }
 
-    const app = getApps()[0] ?? initializeApp({
-        credential: cert(serviceAccount)
-    });
+    const app = getApps()[0] ?? initializeApp({ credential: cert(serviceAccount) });
 
     return {
-        app,
         auth: getAuth(app),
         db: getFirestore(app)
     };
@@ -123,10 +124,12 @@ export function isFirebaseAdminConfigured(): boolean {
 }
 
 export function getFirebaseAdminAuth(): Auth {
+    assertConfiguredFirebase();
   return getRequiredContext().auth;
 }
 
 export function getFirebaseAdminDb(): Firestore {
+    assertConfiguredFirebase();
   return getRequiredContext().db;
 }
 

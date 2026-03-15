@@ -60,18 +60,6 @@ export class AuthorizationError extends AppError {
   }
 }
 
-export class UnauthorizedError extends AuthenticationError {
-  constructor(message: string, code: string) {
-    super(message, code);
-  }
-}
-
-export class ForbiddenError extends AuthorizationError {
-  constructor(message: string, code: string) {
-    super(message, code);
-  }
-}
-
 export class NotFoundError extends AppError {
   constructor(message: string, code: string) {
     super(message, code, HTTP_STATUS.NOT_FOUND);

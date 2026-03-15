@@ -11,6 +11,20 @@ interface FirebaseSignInResponse {
   refreshToken: string;
 }
 
+const INVALID_CREDENTIAL_CODES = new Set([
+  "INVALID_LOGIN_CREDENTIALS",
+  "INVALID_PASSWORD",
+  "EMAIL_NOT_FOUND",
+  "INVALID_EMAIL"
+]);
+
+function firebaseNotConfiguredError() {
+  return new BadRequestError(
+    "Firebase Authentication is not configured for this project or API key",
+    "FIREBASE_AUTH_NOT_CONFIGURED"
+  );
+}
+
 function sendSignInResponse(
   res: Response,
   user: FirebaseSignInResponse
@@ -24,12 +38,12 @@ function sendSignInResponse(
   });
 }
 
-function signInWithFirebase(
+async function signInWithFirebase(
   apiKey: string,
   email: string,
   password: string
 ): Promise<FirebaseSignInResponse> {
-  return fetch(
+  const response = await fetch(
     `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
     {
       method: "POST",
@@ -42,15 +56,15 @@ function signInWithFirebase(
         returnSecureToken: true
       })
     }
-  ).then(async (response) => {
-    const parsed = await response.json();
+  );
 
-    if (response.ok) {
-      return parsed as FirebaseSignInResponse;
-    }
+  const parsed = await response.json();
 
-    throw parsed;
-  });
+  if (response.ok) {
+    return parsed as FirebaseSignInResponse;
+  }
+
+  throw parsed;
 }
 
 export async function signIn(
@@ -69,12 +83,7 @@ export async function signIn(
   const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY;
 
   if (!firebaseApiKey) {
-    return next(
-      new BadRequestError(
-        "Firebase Authentication is not configured for this project or API key",
-        "FIREBASE_AUTH_NOT_CONFIGURED"
-      )
-    );
+    return next(firebaseNotConfiguredError());
   }
 
   try {
@@ -85,24 +94,14 @@ export async function signIn(
   } catch (error) {
     const code = getFirebaseErrorCode(error);
 
-    if (
-      code === "INVALID_LOGIN_CREDENTIALS" ||
-      code === "INVALID_PASSWORD" ||
-      code === "EMAIL_NOT_FOUND" ||
-      code === "INVALID_EMAIL"
-    ) {
+    if (code && INVALID_CREDENTIAL_CODES.has(code)) {
       return next(
         new BadRequestError("Invalid credentials", "INVALID_CREDENTIALS")
       );
     }
 
     if (code === "CONFIGURATION_NOT_FOUND") {
-      return next(
-        new BadRequestError(
-          "Firebase Authentication is not configured for this project or API key",
-          "FIREBASE_AUTH_NOT_CONFIGURED"
-        )
-      );
+      return next(firebaseNotConfiguredError());
     }
 
     return next(error);
