@@ -144,6 +144,15 @@ export async function signIn(
         );
       }
 
+      if (code === "CONFIGURATION_NOT_FOUND") {
+        return next(
+          new BadRequestError(
+            "Firebase Authentication is not configured for this project or API key",
+            "FIREBASE_AUTH_NOT_CONFIGURED"
+          )
+        );
+      }
+
       return next(error);
     }
   }
