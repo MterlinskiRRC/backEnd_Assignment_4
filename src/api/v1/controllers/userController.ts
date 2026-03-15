@@ -11,7 +11,7 @@ export async function getUserDetails(
 ): Promise<void> {
   try {
     const user: UserRecord = await getFirebaseAdminAuth().getUser(req.params.id);
-    res.status(HTTP_STATUS.OK).json(successResponse(user));
+    res.status(HTTP_STATUS.OK).json(successResponse(user, "User details retrieved"));
   } catch (error) {
     next(error);
   }
