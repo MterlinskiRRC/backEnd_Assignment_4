@@ -10,15 +10,13 @@ import {
 } from "firebase-admin/app";
 import { getAuth, Auth, DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore, Firestore } from "firebase-admin/firestore";
-import { UserRole } from "../api/v1/types/auth";
+import { UserRole, VALID_USER_ROLES } from "../api/v1/types/auth";
 
 type RawServiceAccount = Partial<ServiceAccount> & {
     project_id?: string;
     client_email?: string;
     private_key?: string;
 };
-
-const validRoles: UserRole[] = ["officer", "manager", "admin"];
 
 type FirebaseContext = {
     app: App;
@@ -31,7 +29,7 @@ function parseRole(value: unknown): UserRole | null {
         return null;
     }
 
-    return validRoles.find((role) => role === value) ?? null;
+    return VALID_USER_ROLES.find((role) => role === value) ?? null;
 }
 
 function resolveServiceAccountPath(): string | null {
@@ -145,4 +143,24 @@ export function getRoleFromDecodedToken(decodedToken: DecodedIdToken): UserRole 
         parseRole(decodedToken["https://hasura.io/jwt/claims"]?.["x-hasura-default-role"]) ??
         (decodedToken.admin === true ? "admin" : null)
     );
+}
+
+export async function setFirebaseUserRole(email: string, role: string): Promise<string> {
+    const parsedRole = parseRole(role);
+
+    if (!email || !parsedRole) {
+        throw new Error(
+            `Usage: npm run firebase:set-role -- <email> <${VALID_USER_ROLES.join("|")}>`
+        );
+    }
+
+    const firebaseAuth = getFirebaseAdminAuth();
+    const user = await firebaseAuth.getUserByEmail(email);
+
+    await firebaseAuth.setCustomUserClaims(user.uid, {
+        ...(user.customClaims ?? {}),
+        role: parsedRole
+    });
+
+    return user.uid;
 }

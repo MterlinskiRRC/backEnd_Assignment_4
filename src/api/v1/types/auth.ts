@@ -1,4 +1,6 @@
-export type UserRole = "officer" | "manager" | "admin";
+export const VALID_USER_ROLES = ["officer", "manager", "admin"] as const;
+
+export type UserRole = (typeof VALID_USER_ROLES)[number];
 
 export interface AuthUser {
   uid: string;
