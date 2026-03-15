@@ -2,9 +2,6 @@ import { Request, Response, NextFunction } from "express";
 import { HTTP_STATUS } from "../../../constants/httpStatus";
 import { BadRequestError } from "../errors/BaseError";
 import { getFirebaseErrorCode } from "../utils/errorUtils";
-import { MOCK_USERS } from "../types/auth";
-
-const users = Object.values(MOCK_USERS);
 
 interface FirebaseSignInResponse {
   idToken: string;
@@ -25,10 +22,6 @@ function sendSignInResponse(
     expiresIn: user.expiresIn,
     refreshToken: user.refreshToken
   });
-}
-
-function findMockUser(email: string, password: string) {
-  return users.find((user) => user.email === email && user.password === password);
 }
 
 function signInWithFirebase(
@@ -75,51 +68,43 @@ export async function signIn(
 
   const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY;
 
-  if (firebaseApiKey) {
-    try {
-      const user = await signInWithFirebase(firebaseApiKey, email, password);
-
-      sendSignInResponse(res, user);
-      return;
-    } catch (error) {
-      const code = getFirebaseErrorCode(error);
-
-      if (
-        code === "INVALID_LOGIN_CREDENTIALS" ||
-        code === "INVALID_PASSWORD" ||
-        code === "EMAIL_NOT_FOUND" ||
-        code === "INVALID_EMAIL"
-      ) {
-        return next(
-          new BadRequestError("Invalid credentials", "INVALID_CREDENTIALS")
-        );
-      }
-
-      if (code === "CONFIGURATION_NOT_FOUND") {
-        return next(
-          new BadRequestError(
-            "Firebase Authentication is not configured for this project or API key",
-            "FIREBASE_AUTH_NOT_CONFIGURED"
-          )
-        );
-      }
-
-      return next(error);
-    }
-  }
-
-  const user = findMockUser(email, password);
-  if (!user) {
+  if (!firebaseApiKey) {
     return next(
-      new BadRequestError("Invalid credentials", "INVALID_CREDENTIALS")
+      new BadRequestError(
+        "Firebase Authentication is not configured for this project or API key",
+        "FIREBASE_AUTH_NOT_CONFIGURED"
+      )
     );
   }
 
-  sendSignInResponse(res, {
-    idToken: user.idToken,
-    email: user.email,
-    localId: user.localId,
-    expiresIn: "3600",
-    refreshToken: "mock-refresh-token"
-  });
+  try {
+    const user = await signInWithFirebase(firebaseApiKey, email, password);
+
+    sendSignInResponse(res, user);
+    return;
+  } catch (error) {
+    const code = getFirebaseErrorCode(error);
+
+    if (
+      code === "INVALID_LOGIN_CREDENTIALS" ||
+      code === "INVALID_PASSWORD" ||
+      code === "EMAIL_NOT_FOUND" ||
+      code === "INVALID_EMAIL"
+    ) {
+      return next(
+        new BadRequestError("Invalid credentials", "INVALID_CREDENTIALS")
+      );
+    }
+
+    if (code === "CONFIGURATION_NOT_FOUND") {
+      return next(
+        new BadRequestError(
+          "Firebase Authentication is not configured for this project or API key",
+          "FIREBASE_AUTH_NOT_CONFIGURED"
+        )
+      );
+    }
+
+    return next(error);
+  }
 }

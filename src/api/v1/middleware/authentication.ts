@@ -2,18 +2,12 @@ import { Request, Response, NextFunction } from "express";
 import { DecodedIdToken } from "firebase-admin/auth";
 import { AuthenticationError } from "../errors/BaseError";
 import { getErrorCode, getErrorMessage } from "../utils/errorUtils";
-import { AuthUser, MOCK_USERS, UserRole } from "../types/auth";
+import { AuthUser } from "../types/auth";
 import {
   getFirebaseAdminAuth,
   getRoleFromDecodedToken,
   isFirebaseAdminConfigured
 } from "../../../config/firebaseAdmin";
-
-const tokenRoleMap: Record<string, UserRole> = {
-  [MOCK_USERS.officer.idToken]: "officer",
-  [MOCK_USERS.manager.idToken]: "manager",
-  [MOCK_USERS.admin.idToken]: "admin"
-};
 
 function getBearerToken(authHeader?: string): string | undefined {
   return authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined;
@@ -33,20 +27,6 @@ async function resolveFirebaseUser(token: string): Promise<AuthUser> {
   return {
     uid: decodedToken.uid,
     email: decodedToken.email ?? "",
-    role
-  };
-}
-
-function resolveMockUser(token: string): AuthUser {
-  const role = tokenRoleMap[token];
-
-  if (!role) {
-    throw new AuthenticationError("Unauthorized: Invalid token", "TOKEN_INVALID");
-  }
-
-  return {
-    uid: `${role}-uid-mock`,
-    email: `${role}@pixell-river.com`,
     role
   };
 }
@@ -74,9 +54,14 @@ export async function authenticate(
       );
     }
 
-    const user = isFirebaseAdminConfigured()
-      ? await resolveFirebaseUser(token)
-      : resolveMockUser(token);
+    if (!isFirebaseAdminConfigured()) {
+      throw new AuthenticationError(
+        "Unauthorized: Firebase Admin is not configured",
+        "FIREBASE_ADMIN_NOT_CONFIGURED"
+      );
+    }
+
+    const user = await resolveFirebaseUser(token);
 
     req.user = user;
     res.locals.uid = user.uid;
