@@ -65,6 +65,36 @@ describe("authorize middleware", () => {
     expect(error.code).toBe("INSUFFICIENT_ROLE");
   });
 
+  test("allows request when req.user role is in allowed roles", () => {
+    const middleware = authorize({ hasRole: ["manager", "admin"] });
+    const { req, res, next } = createMockContext({
+      role: "manager",
+      uid: "manager-1"
+    });
+
+    middleware(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledWith();
+  });
+
+  test("uses req.user role before res.locals role", () => {
+    const middleware = authorize({ hasRole: ["admin"] });
+    const { req, res, next } = createMockContext({
+      role: "officer",
+      uid: "user-1",
+      roleFromLocals: "admin",
+      uidFromLocals: "admin-1"
+    });
+
+    middleware(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    const error = next.mock.calls[0][0] as AuthorizationError;
+    expect(error).toBeInstanceOf(AuthorizationError);
+    expect(error.code).toBe("INSUFFICIENT_ROLE");
+  });
+
   test("allows same-user access when allowSameUser is enabled", () => {
     const middleware = authorize({ hasRole: ["admin"], allowSameUser: true });
     const { req, res, next } = createMockContext({
@@ -90,5 +120,21 @@ describe("authorize middleware", () => {
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(next).toHaveBeenCalledWith();
+  });
+
+  test("does not allow same-user bypass when allowSameUser is disabled", () => {
+    const middleware = authorize({ hasRole: ["admin"], allowSameUser: false });
+    const { req, res, next } = createMockContext({
+      role: "officer",
+      uid: "user-1",
+      routeId: "user-1"
+    });
+
+    middleware(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    const error = next.mock.calls[0][0] as AuthorizationError;
+    expect(error).toBeInstanceOf(AuthorizationError);
+    expect(error.code).toBe("INSUFFICIENT_ROLE");
   });
 });

@@ -50,6 +50,17 @@ describe("authenticate middleware", () => {
     expect(error.code).toBe("TOKEN_NOT_FOUND");
   });
 
+  test("returns TOKEN_NOT_FOUND when auth scheme is not Bearer", async () => {
+    const { req, res, next } = createMockContext("Token abc123");
+
+    await authenticate(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    const error = next.mock.calls[0][0] as AuthenticationError;
+    expect(error).toBeInstanceOf(AuthenticationError);
+    expect(error.code).toBe("TOKEN_NOT_FOUND");
+  });
+
   test("returns TOKEN_INVALID when Firebase token verification fails", async () => {
     const verifyIdToken = jest.fn().mockRejectedValue(
       Object.assign(new Error("invalid id token"), {
@@ -93,6 +104,23 @@ describe("authenticate middleware", () => {
     expect(error.code).toBe("ROLE_INVALID");
   });
 
+  test("returns TOKEN_INVALID when non-Error value is thrown", async () => {
+    const verifyIdToken = jest.fn().mockRejectedValue("boom");
+
+    mockedGetFirebaseAdminAuth.mockReturnValue(
+      { verifyIdToken } as unknown as Auth
+    );
+
+    const { req, res, next } = createMockContext("Bearer broken-token");
+
+    await authenticate(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    const error = next.mock.calls[0][0] as AuthenticationError;
+    expect(error).toBeInstanceOf(AuthenticationError);
+    expect(error.code).toBe("TOKEN_INVALID");
+  });
+
   test("attaches user + locals and calls next with valid token and role", async () => {
     const verifyIdToken = jest.fn().mockResolvedValue({
       uid: "uid-123",
@@ -117,5 +145,28 @@ describe("authenticate middleware", () => {
     });
     expect(res.locals.uid).toBe("uid-123");
     expect(res.locals.role).toBe("admin");
+  });
+
+  test("defaults email to empty string when token email is missing", async () => {
+    const verifyIdToken = jest.fn().mockResolvedValue({
+      uid: "uid-456"
+    });
+
+    mockedGetFirebaseAdminAuth.mockReturnValue(
+      { verifyIdToken } as unknown as Auth
+    );
+    mockedGetRoleFromDecodedToken.mockReturnValue("manager");
+
+    const { req, res, next } = createMockContext("Bearer token-no-email");
+
+    await authenticate(req, res, next);
+
+    expect(next).toHaveBeenCalledWith();
+    expect(req.user).toEqual({
+      uid: "uid-456",
+      email: "",
+      role: "manager"
+    });
+    expect(res.locals.role).toBe("manager");
   });
 });
