@@ -10,12 +10,6 @@ import { getFirestore, Firestore } from "firebase-admin/firestore";
 import serviceAccount from "./service_account.json";
 import { UserRole, VALID_USER_ROLES } from "../api/v1/types/auth";
 
-type ImportedServiceAccount = Partial<ServiceAccount> & {
-  project_id?: string;
-  client_email?: string;
-  private_key?: string;
-};
-
 // Convert unknown role values into known application roles.
 function parseRole(value: unknown): UserRole | null {
   if (typeof value !== "string") {
@@ -25,56 +19,27 @@ function parseRole(value: unknown): UserRole | null {
   return VALID_USER_ROLES.find((role) => role === value) ?? null;
 }
 
-// Normalize incoming service account object keys.
-function normalizeServiceAccount(parsed: ImportedServiceAccount): ServiceAccount | null {
-    const projectId = parsed.projectId ?? parsed.project_id;
-    const clientEmail = parsed.clientEmail ?? parsed.client_email;
-    const privateKey = (parsed.privateKey ?? parsed.private_key ?? "").replace(/\n/g, "\n");
+const app = getApps()[0] ?? initializeApp({
+    credential: cert(serviceAccount as ServiceAccount)
+});
 
-    if (!projectId || !clientEmail || !privateKey) {
-        return null;
-    }
-
-    return { projectId, clientEmail, privateKey };
-}
-
-const normalizedServiceAccount = normalizeServiceAccount(
-    serviceAccount as ImportedServiceAccount
-);
-
-const isConfigured = normalizedServiceAccount !== null;
-
-if (isConfigured && getApps().length === 0) {
-    initializeApp({
-        credential: cert(normalizedServiceAccount as ServiceAccount)
-    });
-}
-
-const auth: Auth | null = isConfigured ? getAuth() : null;
-const db: Firestore | null = isConfigured ? getFirestore() : null;
+const auth: Auth = getAuth(app);
+const db: Firestore = getFirestore(app);
 
 export { auth, db };
 
 // Check whether Firebase Admin credentials are available.
 export function isFirebaseAdminConfigured(): boolean {
-        return isConfigured;
+    return true;
 }
 
 // Get Firebase Auth instance.
 export function getFirebaseAdminAuth(): Auth {
-    if (!auth) {
-        throw new Error("Firebase Admin is not configured");
-    }
-
     return auth;
 }
 
 // Get Firestore instance.
 export function getFirebaseAdminDb(): Firestore {
-    if (!db) {
-        throw new Error("Firebase Admin is not configured");
-    }
-
     return db;
 }
 
