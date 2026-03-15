@@ -1,7 +1,9 @@
 {
     "compilerOptions": {
-        "target": "ES6",
+        "target": "ES2017",
+        "lib": ["ES2017"],
         "module": "commonjs",
+        "moduleResolution": "node",
         "strict": true,
         "esModuleInterop": true,
         "skipLibCheck": true,
@@ -15,6 +17,7 @@
         "noUnusedLocals": true,
         "alwaysStrict": true,
         "baseUrl": "./",
+        "types": ["node"],
         "paths": {
             "*": ["*"]
         }
