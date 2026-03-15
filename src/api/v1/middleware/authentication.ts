@@ -22,7 +22,7 @@ declare global {
   }
 }
 
-export function authenticate(
+export async function authenticate(
   req: Request,
   _res: Response,
   next: NextFunction
@@ -38,35 +38,32 @@ export function authenticate(
   const token = authHeader.substring("Bearer ".length).trim();
 
   if (isFirebaseAdminConfigured()) {
-    getFirebaseAdminAuth()
-      .verifyIdToken(token)
-      .then((decodedToken: DecodedIdToken) => {
-        const role = getRoleFromDecodedToken(decodedToken);
+    try {
+      const decodedToken: DecodedIdToken = await getFirebaseAdminAuth().verifyIdToken(token);
+      const role = getRoleFromDecodedToken(decodedToken);
 
-        if (!role) {
-          return next(
-            new UnauthorizedError(
-              "Unauthorized: Missing or invalid user role",
-              "ROLE_INVALID"
-            )
-          );
-        }
-
-        req.user = {
-          uid: decodedToken.uid,
-          email: decodedToken.email ?? "",
-          role
-        };
-
-        next();
-      })
-      .catch(() => {
-        next(
-          new UnauthorizedError("Unauthorized: Invalid token", "TOKEN_INVALID")
+      if (!role) {
+        return next(
+          new UnauthorizedError(
+            "Unauthorized: Missing or invalid user role",
+            "ROLE_INVALID"
+          )
         );
-      });
+      }
 
-    return;
+      req.user = {
+        uid: decodedToken.uid,
+        email: decodedToken.email ?? "",
+        role
+      };
+
+      next();
+      return;
+    } catch {
+      return next(
+        new UnauthorizedError("Unauthorized: Invalid token", "TOKEN_INVALID")
+      );
+    }
   }
 
   const role = tokenRoleMap[token];

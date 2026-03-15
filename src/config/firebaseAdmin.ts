@@ -20,6 +20,12 @@ type RawServiceAccount = Partial<ServiceAccount> & {
 
 const validRoles: UserRole[] = ["officer", "manager", "admin"];
 
+type FirebaseContext = {
+    app: App;
+    auth: Auth;
+    db: Firestore;
+};
+
 function parseRole(value: unknown): UserRole | null {
     if (typeof value !== "string") {
         return null;
@@ -42,17 +48,28 @@ function resolveServiceAccountPath(): string | null {
     return null;
 }
 
+function normalizeServiceAccount(parsed: RawServiceAccount): ServiceAccount | null {
+    const projectId = parsed.projectId ?? parsed.project_id;
+    const clientEmail = parsed.clientEmail ?? parsed.client_email;
+    const privateKey = (parsed.privateKey ?? parsed.private_key ?? "").replace(/\\n/g, "\n");
+
+    if (!projectId || !clientEmail || !privateKey) {
+        return null;
+    }
+
+    return {
+        projectId,
+        clientEmail,
+        privateKey
+    };
+}
+
 function loadServiceAccount(): ServiceAccount | null {
     const inlineJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 
     if (inlineJson) {
         const parsed = JSON.parse(inlineJson) as RawServiceAccount;
-
-        return {
-            projectId: parsed.projectId ?? parsed.project_id,
-            clientEmail: parsed.clientEmail ?? parsed.client_email,
-            privateKey: (parsed.privateKey ?? parsed.private_key ?? "").replace(/\\n/g, "\n")
-        };
+        return normalizeServiceAccount(parsed);
     }
 
     const serviceAccountPath = resolveServiceAccountPath();
@@ -64,55 +81,62 @@ function loadServiceAccount(): ServiceAccount | null {
         fs.readFileSync(serviceAccountPath, "utf8")
     ) as RawServiceAccount;
 
+    return normalizeServiceAccount(parsed);
+}
+
+function createFirebaseContext(): FirebaseContext | null {
+    const serviceAccount = loadServiceAccount();
+    if (!serviceAccount) {
+        return null;
+    }
+
+    const app = getApps()[0] ?? initializeApp({
+        credential: cert(serviceAccount)
+    });
+
     return {
-        projectId: parsed.projectId ?? parsed.project_id,
-        clientEmail: parsed.clientEmail ?? parsed.client_email,
-        privateKey: (parsed.privateKey ?? parsed.private_key ?? "").replace(/\\n/g, "\n")
+        app,
+        auth: getAuth(app),
+        db: getFirestore(app)
     };
 }
 
-const serviceAccount = loadServiceAccount();
-const firebaseConfigured = Boolean(
-    serviceAccount?.projectId &&
-        serviceAccount.clientEmail &&
-        serviceAccount.privateKey
-);
+let firebaseContext: FirebaseContext | null | undefined;
 
-let firebaseApp: App | null = null;
-let auth: Auth | null = null;
-let db: Firestore | null = null;
+function getFirebaseContext(): FirebaseContext | null {
+    if (firebaseContext === undefined) {
+        firebaseContext = createFirebaseContext();
+    }
 
-if (firebaseConfigured) {
-    firebaseApp =
-        getApps()[0] ??
-        initializeApp({
-            credential: cert(serviceAccount as ServiceAccount)
-        });
-
-    auth = getAuth(firebaseApp);
-    db = getFirestore(firebaseApp);
+    return firebaseContext;
 }
+
+const context = getFirebaseContext();
+const auth = context?.auth ?? null;
+const db = context?.db ?? null;
 
 export { auth, db };
 
 export function isFirebaseAdminConfigured(): boolean {
-    return firebaseConfigured;
+    return getFirebaseContext() !== null;
 }
 
 export function getFirebaseAdminAuth(): Auth {
-    if (!auth) {
+    const currentContext = getFirebaseContext();
+    if (!currentContext) {
         throw new Error("Firebase Admin is not configured");
     }
 
-    return auth;
+    return currentContext.auth;
 }
 
 export function getFirebaseAdminDb(): Firestore {
-    if (!db) {
+    const currentContext = getFirebaseContext();
+    if (!currentContext) {
         throw new Error("Firebase Admin is not configured");
     }
 
-    return db;
+    return currentContext.db;
 }
 
 export function getRoleFromDecodedToken(decodedToken: DecodedIdToken): UserRole | null {

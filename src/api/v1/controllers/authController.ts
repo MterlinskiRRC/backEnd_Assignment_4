@@ -1,5 +1,4 @@
 import { Request, Response, NextFunction } from "express";
-import https from "node:https";
 import { HTTP_STATUS } from "../../../constants/httpStatus";
 import { BadRequestError } from "../errors/BaseError";
 
@@ -53,53 +52,27 @@ function signInWithFirebase(
   email: string,
   password: string
 ): Promise<FirebaseSignInResponse> {
-  return new Promise((resolve, reject) => {
-    const payload = JSON.stringify({
-      email,
-      password,
-      returnSecureToken: true
-    });
-
-    const request = https.request(
-      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Content-Length": Buffer.byteLength(payload)
-        }
+  return fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
       },
-      (response) => {
-        let body = "";
+      body: JSON.stringify({
+        email,
+        password,
+        returnSecureToken: true
+      })
+    }
+  ).then(async (response) => {
+    const parsed = await response.json();
 
-        response.setEncoding("utf8");
-        response.on("data", (chunk) => {
-          body += chunk;
-        });
-        response.on("end", () => {
-          try {
-            const parsed = JSON.parse(body || "{}");
+    if (response.ok) {
+      return parsed as FirebaseSignInResponse;
+    }
 
-            if (
-              response.statusCode !== undefined &&
-              response.statusCode >= 200 &&
-              response.statusCode < 300
-            ) {
-              resolve(parsed as FirebaseSignInResponse);
-              return;
-            }
-
-            reject(parsed);
-          } catch (error) {
-            reject(error);
-          }
-        });
-      }
-    );
-
-    request.on("error", reject);
-    request.write(payload);
-    request.end();
+    throw parsed;
   });
 }
 
