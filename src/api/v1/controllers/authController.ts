@@ -2,27 +2,9 @@ import { Request, Response, NextFunction } from "express";
 import { HTTP_STATUS } from "../../../constants/httpStatus";
 import { BadRequestError } from "../errors/BaseError";
 import { getFirebaseErrorCode } from "../utils/errorUtils";
+import { MOCK_USERS } from "../types/auth";
 
-const users = [
-  {
-    email: "officer@pixell-river.com",
-    password: "password123",
-    idToken: "officer-token-abc123",
-    localId: "officer-uid-001"
-  },
-  {
-    email: "manager@pixell-river.com",
-    password: "password123",
-    idToken: "manager-token-def456",
-    localId: "manager-uid-002"
-  },
-  {
-    email: "admin@pixell-river.com",
-    password: "password123",
-    idToken: "admin-token-ghi789",
-    localId: "admin-uid-003"
-  }
-];
+const users = Object.values(MOCK_USERS);
 
 interface FirebaseSignInResponse {
   idToken: string;
@@ -30,6 +12,23 @@ interface FirebaseSignInResponse {
   localId: string;
   expiresIn: string;
   refreshToken: string;
+}
+
+function sendSignInResponse(
+  res: Response,
+  user: FirebaseSignInResponse
+): void {
+  res.status(HTTP_STATUS.OK).json({
+    idToken: user.idToken,
+    email: user.email,
+    localId: user.localId,
+    expiresIn: user.expiresIn,
+    refreshToken: user.refreshToken
+  });
+}
+
+function findMockUser(email: string, password: string) {
+  return users.find((user) => user.email === email && user.password === password);
 }
 
 function signInWithFirebase(
@@ -80,13 +79,7 @@ export async function signIn(
     try {
       const user = await signInWithFirebase(firebaseApiKey, email, password);
 
-      res.status(HTTP_STATUS.OK).json({
-        idToken: user.idToken,
-        email: user.email,
-        localId: user.localId,
-        expiresIn: user.expiresIn,
-        refreshToken: user.refreshToken
-      });
+      sendSignInResponse(res, user);
       return;
     } catch (error) {
       const code = getFirebaseErrorCode(error);
@@ -115,14 +108,14 @@ export async function signIn(
     }
   }
 
-  const user = users.find((u) => u.email === email && u.password === password);
+  const user = findMockUser(email, password);
   if (!user) {
     return next(
       new BadRequestError("Invalid credentials", "INVALID_CREDENTIALS")
     );
   }
 
-  res.status(HTTP_STATUS.OK).json({
+  sendSignInResponse(res, {
     idToken: user.idToken,
     email: user.email,
     localId: user.localId,

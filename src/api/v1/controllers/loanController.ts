@@ -8,33 +8,42 @@ import {
   deleteLoan
 } from "../models/loan";
 import { NotFoundError, BadRequestError } from "../errors/BaseError";
+import { successResponse } from "../models/responseModel";
+
+function parseLoanId(idParam: string): number {
+  const id = Number(idParam);
+
+  if (Number.isNaN(id)) {
+    throw new BadRequestError("Invalid loan id", "INVALID_LOAN_ID");
+  }
+
+  return id;
+}
+
+function requireLoan(id: number) {
+  const loan = getLoanById(id);
+
+  if (!loan) {
+    throw new NotFoundError("Loan application not found", "LOAN_NOT_FOUND");
+  }
+
+  return loan;
+}
 
 export function getLoans(_req: Request, res: Response, _next: NextFunction) {
   const data = getAllLoans();
-  res.status(HTTP_STATUS.OK).json({
-    message: "Loan applications retrieved",
-    count: data.length,
-    data
-  });
+  res
+    .status(HTTP_STATUS.OK)
+    .json(successResponse(data, "Loan applications retrieved", { count: data.length }));
 }
 
 export function getLoan(req: Request, res: Response, next: NextFunction) {
-  const id = Number(req.params.id);
-  if (Number.isNaN(id)) {
-    return next(new BadRequestError("Invalid loan id", "INVALID_LOAN_ID"));
+  try {
+    const loan = requireLoan(parseLoanId(req.params.id));
+    res.status(HTTP_STATUS.OK).json(successResponse(loan, "Loan application retrieved"));
+  } catch (error) {
+    next(error);
   }
-
-  const loan = getLoanById(id);
-  if (!loan) {
-    return next(
-      new NotFoundError("Loan application not found", "LOAN_NOT_FOUND")
-    );
-  }
-
-  res.status(HTTP_STATUS.OK).json({
-    message: "Loan application retrieved",
-    data: loan
-  });
 }
 
 export function createLoanHandler(
@@ -51,10 +60,7 @@ export function createLoanHandler(
   }
 
   const loan = createLoan(applicant, amount);
-  res.status(HTTP_STATUS.CREATED).json({
-    message: "Loan application created",
-    data: loan
-  });
+  res.status(HTTP_STATUS.CREATED).json(successResponse(loan, "Loan application created"));
 }
 
 export function updateLoanHandler(
@@ -62,22 +68,18 @@ export function updateLoanHandler(
   res: Response,
   next: NextFunction
 ) {
-  const id = Number(req.params.id);
-  if (Number.isNaN(id)) {
-    return next(new BadRequestError("Invalid loan id", "INVALID_LOAN_ID"));
-  }
+  try {
+    const id = parseLoanId(req.params.id);
+    const loan = updateLoan(id, req.body);
 
-  const loan = updateLoan(id, req.body);
-  if (!loan) {
-    return next(
-      new NotFoundError("Loan application not found", "LOAN_NOT_FOUND")
-    );
-  }
+    if (!loan) {
+      throw new NotFoundError("Loan application not found", "LOAN_NOT_FOUND");
+    }
 
-  res.status(HTTP_STATUS.OK).json({
-    message: "Loan application updated",
-    data: loan
-  });
+    res.status(HTTP_STATUS.OK).json(successResponse(loan, "Loan application updated"));
+  } catch (error) {
+    next(error);
+  }
 }
 
 export function deleteLoanHandler(
@@ -85,18 +87,15 @@ export function deleteLoanHandler(
   res: Response,
   next: NextFunction
 ) {
-  const id = Number(req.params.id);
-  if (Number.isNaN(id)) {
-    return next(new BadRequestError("Invalid loan id", "INVALID_LOAN_ID"));
+  try {
+    const deleted = deleteLoan(parseLoanId(req.params.id));
+
+    if (!deleted) {
+      throw new NotFoundError("Loan application not found", "LOAN_NOT_FOUND");
+    }
+
+    res.status(HTTP_STATUS.NO_CONTENT).send();
+  } catch (error) {
+    next(error);
   }
-
-  const deleted = deleteLoan(id);
-  if (!deleted) {
-    return next(
-      new NotFoundError("Loan application not found", "LOAN_NOT_FOUND")
-    );
-  }
-
-
-  res.status(HTTP_STATUS.NO_CONTENT).send();
 }

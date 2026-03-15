@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { DecodedIdToken } from "firebase-admin/auth";
 import { AuthenticationError } from "../errors/BaseError";
 import { getErrorCode, getErrorMessage } from "../utils/errorUtils";
-import { AuthUser, UserRole } from "../types/auth";
+import { AuthUser, MOCK_USERS, UserRole } from "../types/auth";
 import {
   getFirebaseAdminAuth,
   getRoleFromDecodedToken,
@@ -10,10 +10,46 @@ import {
 } from "../../../config/firebaseAdmin";
 
 const tokenRoleMap: Record<string, UserRole> = {
-  "officer-token-abc123": "officer",
-  "manager-token-def456": "manager",
-  "admin-token-ghi789": "admin"
+  [MOCK_USERS.officer.idToken]: "officer",
+  [MOCK_USERS.manager.idToken]: "manager",
+  [MOCK_USERS.admin.idToken]: "admin"
 };
+
+function getBearerToken(authHeader?: string): string | undefined {
+  return authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined;
+}
+
+async function resolveFirebaseUser(token: string): Promise<AuthUser> {
+  const decodedToken: DecodedIdToken = await getFirebaseAdminAuth().verifyIdToken(token);
+  const role = getRoleFromDecodedToken(decodedToken);
+
+  if (!role) {
+    throw new AuthenticationError(
+      "Unauthorized: Missing or invalid user role",
+      "ROLE_INVALID"
+    );
+  }
+
+  return {
+    uid: decodedToken.uid,
+    email: decodedToken.email ?? "",
+    role
+  };
+}
+
+function resolveMockUser(token: string): AuthUser {
+  const role = tokenRoleMap[token];
+
+  if (!role) {
+    throw new AuthenticationError("Unauthorized: Invalid token", "TOKEN_INVALID");
+  }
+
+  return {
+    uid: `${role}-uid-mock`,
+    email: `${role}@pixell-river.com`,
+    role
+  };
+}
 
 declare global {
   namespace Express {
@@ -29,10 +65,7 @@ export async function authenticate(
   next: NextFunction
 ) {
   try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.startsWith("Bearer ")
-      ? authHeader.split(" ")[1]
-      : undefined;
+    const token = getBearerToken(req.headers.authorization);
 
     if (!token) {
       throw new AuthenticationError(
@@ -41,40 +74,9 @@ export async function authenticate(
       );
     }
 
-    let user: AuthUser;
-
-    if (isFirebaseAdminConfigured()) {
-      const decodedToken: DecodedIdToken = await getFirebaseAdminAuth().verifyIdToken(token);
-      const role = getRoleFromDecodedToken(decodedToken);
-
-      if (!role) {
-        throw new AuthenticationError(
-          "Unauthorized: Missing or invalid user role",
-          "ROLE_INVALID"
-        );
-      }
-
-      user = {
-        uid: decodedToken.uid,
-        email: decodedToken.email ?? "",
-        role
-      };
-    } else {
-      const role = tokenRoleMap[token];
-
-      if (!role) {
-        throw new AuthenticationError(
-          "Unauthorized: Invalid token",
-          "TOKEN_INVALID"
-        );
-      }
-
-      user = {
-        uid: `${role}-uid-mock`,
-        email: `${role}@pixell-river.com`,
-        role
-      };
-    }
+    const user = isFirebaseAdminConfigured()
+      ? await resolveFirebaseUser(token)
+      : resolveMockUser(token);
 
     req.user = user;
     res.locals.uid = user.uid;

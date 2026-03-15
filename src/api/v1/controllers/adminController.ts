@@ -5,6 +5,10 @@ import { successResponse } from "../models/responseModel";
 import { VALID_USER_ROLES } from "../types/auth";
 import { getFirebaseAdminAuth } from "../../../config/firebaseAdmin";
 
+function isValidRole(role: unknown): role is (typeof VALID_USER_ROLES)[number] {
+  return typeof role === "string" && VALID_USER_ROLES.includes(role as (typeof VALID_USER_ROLES)[number]);
+}
+
 export async function setCustomClaims(
   req: Request,
   res: Response,
@@ -24,7 +28,7 @@ export async function setCustomClaims(
     );
   }
 
-  if (!VALID_USER_ROLES.includes(claims.role as (typeof VALID_USER_ROLES)[number])) {
+  if (!isValidRole(claims.role)) {
     return next(new BadRequestError("Invalid role", "INVALID_ROLE"));
   }
 

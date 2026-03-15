@@ -49,25 +49,20 @@ function resolveServiceAccountPath(): string | null {
 function normalizeServiceAccount(parsed: RawServiceAccount): ServiceAccount | null {
     const projectId = parsed.projectId ?? parsed.project_id;
     const clientEmail = parsed.clientEmail ?? parsed.client_email;
-    const privateKey = (parsed.privateKey ?? parsed.private_key ?? "").replace(/\\n/g, "\n");
+    const privateKey = (parsed.privateKey ?? parsed.private_key ?? "").replace(/\n/g, "\n");
 
     if (!projectId || !clientEmail || !privateKey) {
         return null;
     }
 
-    return {
-        projectId,
-        clientEmail,
-        privateKey
-    };
+    return { projectId, clientEmail, privateKey };
 }
 
 function loadServiceAccount(): ServiceAccount | null {
     const inlineJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 
     if (inlineJson) {
-        const parsed = JSON.parse(inlineJson) as RawServiceAccount;
-        return normalizeServiceAccount(parsed);
+        return normalizeServiceAccount(JSON.parse(inlineJson) as RawServiceAccount);
     }
 
     const serviceAccountPath = resolveServiceAccountPath();
@@ -75,11 +70,19 @@ function loadServiceAccount(): ServiceAccount | null {
         return null;
     }
 
-    const parsed = JSON.parse(
-        fs.readFileSync(serviceAccountPath, "utf8")
-    ) as RawServiceAccount;
+    return normalizeServiceAccount(
+        JSON.parse(fs.readFileSync(serviceAccountPath, "utf8")) as RawServiceAccount
+    );
+}
 
-    return normalizeServiceAccount(parsed);
+function getRequiredContext(): FirebaseContext {
+    const context = getFirebaseContext();
+
+    if (!context) {
+        throw new Error("Firebase Admin is not configured");
+    }
+
+    return context;
 }
 
 function createFirebaseContext(): FirebaseContext | null {
@@ -120,21 +123,11 @@ export function isFirebaseAdminConfigured(): boolean {
 }
 
 export function getFirebaseAdminAuth(): Auth {
-    const currentContext = getFirebaseContext();
-    if (!currentContext) {
-        throw new Error("Firebase Admin is not configured");
-    }
-
-    return currentContext.auth;
+  return getRequiredContext().auth;
 }
 
 export function getFirebaseAdminDb(): Firestore {
-    const currentContext = getFirebaseContext();
-    if (!currentContext) {
-        throw new Error("Firebase Admin is not configured");
-    }
-
-    return currentContext.db;
+  return getRequiredContext().db;
 }
 
 export function getRoleFromDecodedToken(decodedToken: DecodedIdToken): UserRole | null {
