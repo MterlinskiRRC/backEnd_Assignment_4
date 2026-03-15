@@ -5,17 +5,22 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",
+    "test": "jest",
+    "test:watch": "jest --watch",
     "start": "node dist/server.js",
     "firebase:set-role": "npm run build && node -e \"require('dotenv/config'); const { setFirebaseUserRole } = require('./dist/config/firebaseAdmin.js'); const email = process.argv[1]; const role = process.argv[2]; (async () => { const uid = await setFirebaseUserRole(email, role); console.log('Assigned role ' + role + ' to ' + email + ' (' + uid + ')'); console.log('The user must sign out and sign in again to receive updated claims.'); })().catch((error) => { console.error('Failed to set Firebase role: ' + (error && error.message ? error.message : String(error))); process.exit(1); });\""
   },
   "dependencies": {
+    "dotenv": "^16.4.7",
     "express": "^4.19.0",
-    "firebase-admin": "^13.4.0",
-    "dotenv": "^16.4.7"
+    "firebase-admin": "^13.4.0"
   },
   "devDependencies": {
-    "@types/node": "^22.13.11",
     "@types/express": "^4.17.21",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.13.11",
+    "jest": "^30.3.0",
+    "ts-jest": "^29.4.6",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.6.0"
   }
