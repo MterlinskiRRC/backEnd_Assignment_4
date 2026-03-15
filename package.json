@@ -6,7 +6,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "firebase:set-role": "npm run build && node dist/scripts/setFirebaseRole.js"
+    "firebase:set-role": "npm run build && node -e \"require('dotenv/config'); const { getFirebaseAdminAuth } = require('./dist/config/firebaseAdmin.js'); const email = process.argv[1]; const role = process.argv[2]; const valid = ['officer','manager','admin']; if (!email || !role || !valid.includes(role)) { console.error('Usage: npm run firebase:set-role -- <email> <officer|manager|admin>'); process.exit(1); } (async () => { const auth = getFirebaseAdminAuth(); const user = await auth.getUserByEmail(email); await auth.setCustomUserClaims(user.uid, { ...(user.customClaims || {}), role }); console.log('Assigned role ' + role + ' to ' + email + ' (' + user.uid + ')'); console.log('The user must sign out and sign in again to receive updated claims.'); })().catch((error) => { console.error('Failed to set Firebase role: ' + (error && error.message ? error.message : String(error))); process.exit(1); });\""
   },
   "dependencies": {
     "express": "^4.19.0",
