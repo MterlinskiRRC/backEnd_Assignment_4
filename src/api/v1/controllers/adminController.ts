@@ -2,12 +2,8 @@ import { Request, Response, NextFunction } from "express";
 import { HTTP_STATUS } from "../../../constants/httpStatus";
 import { BadRequestError } from "../errors/BaseError";
 import { successResponse } from "../models/responseModel";
-import { VALID_USER_ROLES } from "../types/auth";
+import { isUserRole } from "../types/auth";
 import { getFirebaseAdminAuth } from "../../../config/firebaseAdmin";
-
-function isValidRole(role: unknown): role is (typeof VALID_USER_ROLES)[number] {
-  return typeof role === "string" && VALID_USER_ROLES.includes(role as (typeof VALID_USER_ROLES)[number]);
-}
 
 export async function setCustomClaims(
   req: Request,
@@ -28,7 +24,7 @@ export async function setCustomClaims(
     );
   }
 
-  if (!isValidRole(claims.role)) {
+  if (!isUserRole(claims.role)) {
     return next(new BadRequestError("Invalid role", "INVALID_ROLE"));
   }
 

@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import { HTTP_STATUS } from "../../../constants/httpStatus";
+import { successResponse } from "../models/responseModel";
 
 const router = Router();
 const startTime = Date.now();

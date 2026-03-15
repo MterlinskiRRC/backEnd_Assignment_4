@@ -7,3 +7,14 @@ export interface AuthUser {
   email: string;
   role: UserRole;
 }
+
+export function isUserRole(role: unknown): role is UserRole {
+  return typeof role === "string" && VALID_USER_ROLES.includes(role as UserRole);
+}
+
+export function hasRequiredRole(
+  role: unknown,
+  allowedRoles: readonly UserRole[]
+): role is UserRole {
+  return isUserRole(role) && allowedRoles.includes(role);
+}

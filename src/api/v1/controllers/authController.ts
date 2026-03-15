@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { HTTP_STATUS } from "../../../constants/httpStatus";
 import { BadRequestError } from "../errors/BaseError";
+import { successResponse } from "../models/responseModel";
 import { getFirebaseErrorCode } from "../utils/errorUtils";
 
 interface FirebaseSignInResponse {
@@ -29,13 +30,18 @@ function sendSignInResponse(
   res: Response,
   user: FirebaseSignInResponse
 ): void {
-  res.status(HTTP_STATUS.OK).json({
-    idToken: user.idToken,
-    email: user.email,
-    localId: user.localId,
-    expiresIn: user.expiresIn,
-    refreshToken: user.refreshToken
-  });
+  res.status(HTTP_STATUS.OK).json(
+    successResponse(
+      {
+        idToken: user.idToken,
+        email: user.email,
+        localId: user.localId,
+        expiresIn: user.expiresIn,
+        refreshToken: user.refreshToken
+      },
+      "Sign in successful"
+    )
+  );
 }
 
 async function signInWithFirebase(
