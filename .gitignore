@@ -3,5 +3,7 @@ dist/
 .env
 .env.local
 !.env.example
+logs/
+*.log
 backendassignment4-1cad0-firebase-adminsdk-fbsvc-bcf19dce30.json
 *firebase-adminsdk*.json

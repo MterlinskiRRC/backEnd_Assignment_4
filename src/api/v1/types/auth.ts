@@ -7,3 +7,5 @@ export interface AuthUser {
   email: string;
   role: UserRole;
 }
+
+export type RoleLike = UserRole | "user";

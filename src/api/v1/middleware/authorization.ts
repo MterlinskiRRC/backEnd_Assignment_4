@@ -1,21 +1,35 @@
 import { Request, Response, NextFunction } from "express";
-import { ForbiddenError } from "../errors/BaseError";
-import { UserRole } from "../types/auth";
-
-interface AuthorizationOptions {
-  roles: UserRole[];
-}
+import { AuthorizationError } from "../errors/BaseError";
+import { AuthorizationOptions } from "../models/authorizationOptions";
 
 export function authorize(options: AuthorizationOptions) {
-  return (req: Request, _res: Response, next: NextFunction) => {
-    const user = req.user;
+  return (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const role = req.user?.role ?? res.locals.role;
+      const uid = req.user?.uid ?? res.locals.uid;
+      const { id } = req.params;
+      const allowedRoles = options.hasRole ?? options.roles ?? [];
 
-    if (!user || !options.roles.includes(user.role)) {
-      return next(
-        new ForbiddenError("Forbidden: Insufficient role", "INSUFFICIENT_ROLE")
+      if (options.allowSameUser && id && uid === id) {
+        return next();
+      }
+
+      if (!role) {
+        throw new AuthorizationError("Forbidden: No role found", "ROLE_NOT_FOUND");
+      }
+
+      if (allowedRoles.includes(role)) {
+        return next();
+      }
+
+      throw new AuthorizationError(
+        "Forbidden: Insufficient role",
+        "INSUFFICIENT_ROLE"
       );
+    } catch (error) {
+      next(error);
     }
-
-    next();
   };
 }
+
+export default authorize;

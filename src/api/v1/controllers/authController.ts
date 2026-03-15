@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { HTTP_STATUS } from "../../../constants/httpStatus";
 import { BadRequestError } from "../errors/BaseError";
+import { getFirebaseErrorCode } from "../utils/errorUtils";
 
 const users = [
   {
@@ -29,22 +30,6 @@ interface FirebaseSignInResponse {
   localId: string;
   expiresIn: string;
   refreshToken: string;
-}
-
-function firebaseErrorCode(error: unknown): string | null {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "error" in error &&
-    typeof error.error === "object" &&
-    error.error !== null &&
-    "message" in error.error &&
-    typeof error.error.message === "string"
-  ) {
-    return error.error.message;
-  }
-
-  return null;
 }
 
 function signInWithFirebase(
@@ -104,7 +89,7 @@ export async function signIn(
       });
       return;
     } catch (error) {
-      const code = firebaseErrorCode(error);
+      const code = getFirebaseErrorCode(error);
 
       if (
         code === "INVALID_LOGIN_CREDENTIALS" ||

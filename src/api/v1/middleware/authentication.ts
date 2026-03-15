@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { DecodedIdToken } from "firebase-admin/auth";
-import { UnauthorizedError } from "../errors/BaseError";
+import { AuthenticationError } from "../errors/BaseError";
+import { getErrorCode, getErrorMessage } from "../utils/errorUtils";
 import { AuthUser, UserRole } from "../types/auth";
 import {
   getFirebaseAdminAuth,
@@ -24,61 +25,77 @@ declare global {
 
 export async function authenticate(
   req: Request,
-  _res: Response,
+  res: Response,
   next: NextFunction
 ) {
-  const authHeader = req.headers.authorization;
+  try {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith("Bearer ")
+      ? authHeader.split(" ")[1]
+      : undefined;
 
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return next(
-      new UnauthorizedError("Unauthorized: No token provided", "TOKEN_NOT_FOUND")
-    );
-  }
+    if (!token) {
+      throw new AuthenticationError(
+        "Unauthorized: No token provided",
+        "TOKEN_NOT_FOUND"
+      );
+    }
 
-  const token = authHeader.substring("Bearer ".length).trim();
+    let user: AuthUser;
 
-  if (isFirebaseAdminConfigured()) {
-    try {
+    if (isFirebaseAdminConfigured()) {
       const decodedToken: DecodedIdToken = await getFirebaseAdminAuth().verifyIdToken(token);
       const role = getRoleFromDecodedToken(decodedToken);
 
       if (!role) {
-        return next(
-          new UnauthorizedError(
-            "Unauthorized: Missing or invalid user role",
-            "ROLE_INVALID"
-          )
+        throw new AuthenticationError(
+          "Unauthorized: Missing or invalid user role",
+          "ROLE_INVALID"
         );
       }
 
-      req.user = {
+      user = {
         uid: decodedToken.uid,
         email: decodedToken.email ?? "",
         role
       };
+    } else {
+      const role = tokenRoleMap[token];
 
-      next();
-      return;
-    } catch {
+      if (!role) {
+        throw new AuthenticationError(
+          "Unauthorized: Invalid token",
+          "TOKEN_INVALID"
+        );
+      }
+
+      user = {
+        uid: `${role}-uid-mock`,
+        email: `${role}@pixell-river.com`,
+        role
+      };
+    }
+
+    req.user = user;
+    res.locals.uid = user.uid;
+    res.locals.role = user.role;
+    next();
+  } catch (error: unknown) {
+    if (error instanceof AuthenticationError) {
+      return next(error);
+    }
+
+    if (error instanceof Error) {
       return next(
-        new UnauthorizedError("Unauthorized: Invalid token", "TOKEN_INVALID")
+        new AuthenticationError(
+          `Unauthorized: ${getErrorMessage(error)}`,
+          getErrorCode(error)
+        )
       );
     }
-  }
 
-  const role = tokenRoleMap[token];
-
-  if (!role) {
     return next(
-      new UnauthorizedError("Unauthorized: Invalid token", "TOKEN_INVALID")
+      new AuthenticationError("Unauthorized: Invalid token", "TOKEN_INVALID")
     );
   }
-
-  req.user = {
-    uid: `${role}-uid-mock`,
-    email: `${role}@pixell-river.com`,
-    role
-  };
-
-  next();
 }

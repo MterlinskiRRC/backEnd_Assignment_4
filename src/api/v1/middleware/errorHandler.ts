@@ -1,5 +1,8 @@
 import { Request, Response, NextFunction } from "express";
-import { BaseError, InternalServerError } from "../errors/BaseError";
+import { AppError } from "../errors/BaseError";
+import { HTTP_STATUS } from "../../../constants/httpStatus";
+import { errorResponse } from "../models/responseModel";
+import { getErrorMessage } from "../utils/errorUtils";
 
 export function errorHandler(
   err: unknown,
@@ -7,10 +10,24 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ) {
-  if (err instanceof BaseError) {
+  if (!err) {
+    console.error("Error: null or undefined error received");
+    return res
+      .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
+      .json(errorResponse("An unexpected error occurred", "UNKNOWN_ERROR"));
+  }
+
+  console.error(`Error: ${getErrorMessage(err)}`);
+
+  if (process.env.NODE_ENV !== "production" && err instanceof Error) {
+    console.error(`Stack: ${err.stack}`);
+  }
+
+  if (err instanceof AppError) {
     return res.status(err.statusCode).json(err.toResponse());
   }
 
-  const internal = new InternalServerError();
-  return res.status(internal.statusCode).json(internal.toResponse());
+  return res
+    .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
+    .json(errorResponse("An unexpected error occurred", "UNKNOWN_ERROR"));
 }

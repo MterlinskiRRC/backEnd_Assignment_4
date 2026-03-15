@@ -21,7 +21,7 @@ router.get("/:id", authenticate, getLoan);
 router.post(
   "/",
   authenticate,
-  authorize({ roles: ["manager", "admin"] }),
+  authorize({ hasRole: ["manager", "admin"] }),
   createLoanHandler
 );
 
@@ -29,7 +29,7 @@ router.post(
 router.put(
   "/:id",
   authenticate,
-  authorize({ roles: ["manager", "admin"] }),
+  authorize({ hasRole: ["manager", "admin"], allowSameUser: true }),
   updateLoanHandler
 );
 
@@ -37,7 +37,7 @@ router.put(
 router.delete(
   "/:id",
   authenticate,
-  authorize({ roles: ["admin"] }),
+  authorize({ hasRole: ["admin"] }),
   deleteLoanHandler
 );
 

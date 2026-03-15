@@ -3,11 +3,7 @@ export function getErrorMessage(error: unknown): string {
     return error.message;
   }
 
-  if (typeof error === "string") {
-    return error;
-  }
-
-  return "Unknown error";
+  return String(error);
 }
 
 export function getFirebaseErrorCode(error: unknown): string | null {
@@ -24,4 +20,13 @@ export function getFirebaseErrorCode(error: unknown): string | null {
   }
 
   return null;
+}
+
+export function getErrorCode(error: unknown): string {
+  if (error instanceof Error) {
+    const errorWithCode = error as Error & { code?: string };
+    return errorWithCode.code ?? "UNKNOWN_ERROR";
+  }
+
+  return "UNKNOWN_ERROR";
 }
