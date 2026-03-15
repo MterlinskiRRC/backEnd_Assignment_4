@@ -10,6 +10,7 @@ import {
 import { NotFoundError, BadRequestError } from "../errors/BaseError";
 import { successResponse } from "../models/responseModel";
 
+// Parse and validate loan ID from route params.
 function parseLoanId(idParam: string): number {
   const id = Number(idParam);
 
@@ -20,6 +21,7 @@ function parseLoanId(idParam: string): number {
   return id;
 }
 
+// Ensure the requested loan exists.
 function requireLoan(id: number) {
   const loan = getLoanById(id);
 
@@ -30,6 +32,7 @@ function requireLoan(id: number) {
   return loan;
 }
 
+// Return all loans.
 export function getLoans(_req: Request, res: Response, _next: NextFunction) {
   const data = getAllLoans();
   res
@@ -37,6 +40,7 @@ export function getLoans(_req: Request, res: Response, _next: NextFunction) {
     .json(successResponse(data, "Loan applications retrieved", { count: data.length }));
 }
 
+// Return one loan by ID.
 export function getLoan(req: Request, res: Response, next: NextFunction) {
   try {
     const loan = requireLoan(parseLoanId(req.params.id));
@@ -46,6 +50,7 @@ export function getLoan(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+// Create a new loan.
 export function createLoanHandler(
   req: Request,
   res: Response,
@@ -63,6 +68,7 @@ export function createLoanHandler(
   res.status(HTTP_STATUS.CREATED).json(successResponse(loan, "Loan application created"));
 }
 
+// Update an existing loan.
 export function updateLoanHandler(
   req: Request,
   res: Response,
@@ -82,6 +88,7 @@ export function updateLoanHandler(
   }
 }
 
+// Delete a loan by ID.
 export function deleteLoanHandler(
   req: Request,
   res: Response,

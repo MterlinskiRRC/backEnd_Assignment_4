@@ -1,3 +1,4 @@
+// Shared HTTP status codes for consistent responses.
 export const HTTP_STATUS = {
   OK: 200,
   CREATED: 201,

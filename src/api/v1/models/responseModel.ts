@@ -1,3 +1,4 @@
+// Standard successful API response format.
 export function successResponse<T>(
   data: T,
   message = "Success",
@@ -12,6 +13,7 @@ export function successResponse<T>(
   };
 }
 
+// Standard failed API response format.
 export function errorResponse(message: string, code: string) {
   return {
     success: false,

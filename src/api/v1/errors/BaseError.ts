@@ -1,6 +1,7 @@
 import { HTTP_STATUS } from "../../../constants/httpStatus";
 import { errorResponse } from "../models/responseModel";
 
+// Base application error with status + code.
 export class AppError extends Error {
   constructor(
     public message: string,
@@ -20,6 +21,7 @@ export class AppError extends Error {
 
 export class BaseError extends AppError {}
 
+// Data/repository layer error.
 export class RepositoryError extends AppError {
   constructor(
     message: string,
@@ -30,6 +32,7 @@ export class RepositoryError extends AppError {
   }
 }
 
+// Service/business logic error.
 export class ServiceError extends AppError {
   constructor(
     message: string,
@@ -40,6 +43,7 @@ export class ServiceError extends AppError {
   }
 }
 
+// Authentication error.
 export class AuthenticationError extends AppError {
   constructor(
     message: string,
@@ -50,6 +54,7 @@ export class AuthenticationError extends AppError {
   }
 }
 
+// Authorization (permission) error.
 export class AuthorizationError extends AppError {
   constructor(
     message: string,
@@ -60,18 +65,21 @@ export class AuthorizationError extends AppError {
   }
 }
 
+// Not found error.
 export class NotFoundError extends AppError {
   constructor(message: string, code: string) {
     super(message, code, HTTP_STATUS.NOT_FOUND);
   }
 }
 
+// Invalid request/payload error.
 export class BadRequestError extends AppError {
   constructor(message: string, code: string) {
     super(message, code, HTTP_STATUS.BAD_REQUEST);
   }
 }
 
+// Generic internal server error.
 export class InternalServerError extends AppError {
   constructor(message = "Internal server error") {
     super(message, "INTERNAL_SERVER_ERROR", HTTP_STATUS.INTERNAL_SERVER_ERROR);

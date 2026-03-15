@@ -4,6 +4,7 @@ import { HTTP_STATUS } from "../../../constants/httpStatus";
 import { errorResponse } from "../models/responseModel";
 import { getErrorMessage } from "../utils/errorUtils";
 
+// Centralized Express error handler.
 export function errorHandler(
   err: unknown,
   _req: Request,

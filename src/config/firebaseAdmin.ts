@@ -1,6 +1,4 @@
 import "dotenv/config";
-import fs from "node:fs";
-import path from "node:path";
 import {
   initializeApp,
   cert,
@@ -9,19 +7,16 @@ import {
 } from "firebase-admin/app";
 import { getAuth, Auth, DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore, Firestore } from "firebase-admin/firestore";
+import serviceAccount from "./service_account.json";
 import { UserRole, VALID_USER_ROLES } from "../api/v1/types/auth";
 
-type RawServiceAccount = Partial<ServiceAccount> & {
+type ImportedServiceAccount = Partial<ServiceAccount> & {
   project_id?: string;
   client_email?: string;
   private_key?: string;
 };
 
-type FirebaseContext = {
-  auth: Auth;
-  db: Firestore;
-};
-
+// Convert unknown role values into known application roles.
 function parseRole(value: unknown): UserRole | null {
   if (typeof value !== "string") {
     return null;
@@ -30,25 +25,8 @@ function parseRole(value: unknown): UserRole | null {
   return VALID_USER_ROLES.find((role) => role === value) ?? null;
 }
 
-function getServiceAccountPath(): string | null {
-    const envPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-    if (envPath && fs.existsSync(envPath)) {
-        return envPath;
-    }
-
-    const localPath = path.resolve(process.cwd(), "src/config/service_account.json");
-    if (fs.existsSync(localPath)) {
-        return localPath;
-    }
-
-    return null;
-}
-
-function parseServiceAccountJson(json: string): ServiceAccount | null {
-    return normalizeServiceAccount(JSON.parse(json) as RawServiceAccount);
-}
-
-function normalizeServiceAccount(parsed: RawServiceAccount): ServiceAccount | null {
+// Normalize incoming service account object keys.
+function normalizeServiceAccount(parsed: ImportedServiceAccount): ServiceAccount | null {
     const projectId = parsed.projectId ?? parsed.project_id;
     const clientEmail = parsed.clientEmail ?? parsed.client_email;
     const privateKey = (parsed.privateKey ?? parsed.private_key ?? "").replace(/\n/g, "\n");
@@ -60,79 +38,47 @@ function normalizeServiceAccount(parsed: RawServiceAccount): ServiceAccount | nu
     return { projectId, clientEmail, privateKey };
 }
 
-function loadServiceAccount(): ServiceAccount | null {
-  const inlineJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+const normalizedServiceAccount = normalizeServiceAccount(
+    serviceAccount as ImportedServiceAccount
+);
 
-  if (inlineJson) {
-    return parseServiceAccountJson(inlineJson);
-  }
+const isConfigured = normalizedServiceAccount !== null;
 
-    const serviceAccountPath = getServiceAccountPath();
-    if (!serviceAccountPath) {
-        return null;
-    }
-
-    return parseServiceAccountJson(fs.readFileSync(serviceAccountPath, "utf8"));
+if (isConfigured && getApps().length === 0) {
+    initializeApp({
+        credential: cert(normalizedServiceAccount as ServiceAccount)
+    });
 }
 
-function getRequiredContext(): FirebaseContext {
-    const context = getFirebaseContext();
-
-    if (!context) {
-        throw new Error("Firebase Admin is not configured");
-    }
-
-    return context;
-}
-
-function assertConfiguredFirebase(): void {
-    getRequiredContext();
-}
-
-function createFirebaseContext(): FirebaseContext | null {
-    const serviceAccount = loadServiceAccount();
-    if (!serviceAccount) {
-        return null;
-    }
-
-    const app = getApps()[0] ?? initializeApp({ credential: cert(serviceAccount) });
-
-    return {
-        auth: getAuth(app),
-        db: getFirestore(app)
-    };
-}
-
-let firebaseContext: FirebaseContext | null | undefined;
-
-function getFirebaseContext(): FirebaseContext | null {
-    if (firebaseContext === undefined) {
-        firebaseContext = createFirebaseContext();
-    }
-
-    return firebaseContext;
-}
-
-const context = getFirebaseContext();
-const auth = context?.auth ?? null;
-const db = context?.db ?? null;
+const auth: Auth | null = isConfigured ? getAuth() : null;
+const db: Firestore | null = isConfigured ? getFirestore() : null;
 
 export { auth, db };
 
+// Check whether Firebase Admin credentials are available.
 export function isFirebaseAdminConfigured(): boolean {
-    return getFirebaseContext() !== null;
+        return isConfigured;
 }
 
+// Get Firebase Auth instance.
 export function getFirebaseAdminAuth(): Auth {
-    assertConfiguredFirebase();
-  return getRequiredContext().auth;
+    if (!auth) {
+        throw new Error("Firebase Admin is not configured");
+    }
+
+    return auth;
 }
 
+// Get Firestore instance.
 export function getFirebaseAdminDb(): Firestore {
-    assertConfiguredFirebase();
-  return getRequiredContext().db;
+    if (!db) {
+        throw new Error("Firebase Admin is not configured");
+    }
+
+    return db;
 }
 
+// Read role from token custom claims.
 export function getRoleFromDecodedToken(decodedToken: DecodedIdToken): UserRole | null {
     return (
         parseRole(decodedToken.role) ??
@@ -141,6 +87,7 @@ export function getRoleFromDecodedToken(decodedToken: DecodedIdToken): UserRole 
     );
 }
 
+// Set or update role claim for a user by email.
 export async function setFirebaseUserRole(email: string, role: string): Promise<string> {
     const parsedRole = parseRole(role);
 

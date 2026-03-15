@@ -8,15 +8,17 @@ import adminRoutes from "./api/v1/routes/adminRoutes";
 
 const app = express();
 
+// Parse JSON request bodies.
 app.use(express.json());
 
-// Routes
+// Register API route groups.
 app.use("/api/v1", healthRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/loans", loanRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/admin", adminRoutes);
 
+// Keep global error handler last.
 app.use(errorHandler);
 
 export default app;

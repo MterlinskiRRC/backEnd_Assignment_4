@@ -4,6 +4,7 @@ import { BadRequestError } from "../errors/BaseError";
 import { successResponse } from "../models/responseModel";
 import { getFirebaseErrorCode } from "../utils/errorUtils";
 
+// Subset of Firebase sign-in response fields used by this API.
 interface FirebaseSignInResponse {
   idToken: string;
   email: string;
@@ -26,6 +27,7 @@ function firebaseNotConfiguredError() {
   );
 }
 
+// Send normalized sign-in success payload.
 function sendSignInResponse(
   res: Response,
   user: FirebaseSignInResponse
@@ -73,6 +75,7 @@ async function signInWithFirebase(
   throw parsed;
 }
 
+// Public auth controller for email/password sign-in.
 export async function signIn(
   req: Request,
   res: Response,

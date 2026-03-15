@@ -4,6 +4,7 @@ import { getFirebaseAdminAuth } from "../../../config/firebaseAdmin";
 import { successResponse } from "../models/responseModel";
 import { HTTP_STATUS } from "../../../constants/httpStatus";
 
+// Admin controller to fetch Firebase user details.
 export async function getUserDetails(
   req: Request,
   res: Response,

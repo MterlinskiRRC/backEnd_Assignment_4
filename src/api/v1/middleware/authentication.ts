@@ -8,10 +8,12 @@ import {
   getRoleFromDecodedToken
 } from "../../../config/firebaseAdmin";
 
+// Parse Bearer token from Authorization header.
 function getBearerToken(authHeader?: string): string | undefined {
   return authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : undefined;
 }
 
+// Validate token with Firebase and map to app user shape.
 async function resolveFirebaseUser(token: string): Promise<AuthUser> {
   const decodedToken: DecodedIdToken = await getFirebaseAdminAuth().verifyIdToken(token);
   const role = getRoleFromDecodedToken(decodedToken);
@@ -38,6 +40,7 @@ declare global {
   }
 }
 
+// Express authentication middleware for protected routes.
 export async function authenticate(
   req: Request,
   res: Response,

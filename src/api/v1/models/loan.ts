@@ -8,6 +8,7 @@ export interface Loan {
   createdAt: string;
 }
 
+// In-memory sample loan data.
 let loans: Loan[] = [
   {
     id: 1,
@@ -39,14 +40,17 @@ let loans: Loan[] = [
   }
 ];
 
+// Return all loans.
 export function getAllLoans(): Loan[] {
   return loans;
 }
 
+// Find one loan by ID.
 export function getLoanById(id: number): Loan | undefined {
   return loans.find((l) => l.id === id);
 }
 
+// Create and store a new loan record.
 export function createLoan(applicant: string, amount: number): Loan {
   const id = loans.length ? Math.max(...loans.map((l) => l.id)) + 1 : 1;
   const loan: Loan = {
@@ -60,6 +64,7 @@ export function createLoan(applicant: string, amount: number): Loan {
   return loan;
 }
 
+// Update selected fields on an existing loan.
 export function updateLoan(
   id: number,
   updates: Partial<Pick<Loan, "applicant" | "amount" | "status">>
@@ -80,6 +85,7 @@ export function updateLoan(
   return loan;
 }
 
+// Remove a loan by ID.
 export function deleteLoan(id: number): boolean {
   const before = loans.length;
   loans = loans.filter((l) => l.id !== id);

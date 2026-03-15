@@ -3,6 +3,7 @@ import { AuthorizationError } from "../errors/BaseError";
 import { AuthorizationOptions } from "../models/authorizationOptions";
 import { hasRequiredRole, isUserRole } from "../types/auth";
 
+// Role/ownership authorization middleware.
 export function authorize(options: AuthorizationOptions) {
   return (req: Request, res: Response, next: NextFunction) => {
     const role = req.user?.role ?? res.locals.role;

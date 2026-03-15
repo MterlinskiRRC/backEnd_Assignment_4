@@ -5,6 +5,7 @@ import { successResponse } from "../models/responseModel";
 import { isUserRole } from "../types/auth";
 import { getFirebaseAdminAuth } from "../../../config/firebaseAdmin";
 
+// Admin controller to update Firebase custom claims.
 export async function setCustomClaims(
   req: Request,
   res: Response,

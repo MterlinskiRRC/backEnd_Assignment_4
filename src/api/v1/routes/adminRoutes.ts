@@ -5,6 +5,7 @@ import authorize from "../middleware/authorization";
 
 const router: express.Router = express.Router();
 
+// Admin-only route for custom claims updates.
 router.post(
   "/setCustomClaims",
   authenticate,
