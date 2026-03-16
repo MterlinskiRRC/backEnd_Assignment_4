@@ -80,7 +80,7 @@ describe("authenticate middleware", () => {
     const error = next.mock.calls[0][0] as AuthenticationError;
     expect(error).toBeInstanceOf(AuthenticationError);
     expect(error.code).toBe("TOKEN_INVALID");
-    expect(error.message).toContain("Unauthorized:");
+    expect(error.message).toBe("Unauthorized: Token verification failed");
   });
 
   test("returns ROLE_INVALID when decoded token has no valid role", async () => {
@@ -119,6 +119,7 @@ describe("authenticate middleware", () => {
     const error = next.mock.calls[0][0] as AuthenticationError;
     expect(error).toBeInstanceOf(AuthenticationError);
     expect(error.code).toBe("TOKEN_INVALID");
+    expect(error.message).toBe("Unauthorized: Token verification failed");
   });
 
   test("attaches user + locals and calls next with valid token and role", async () => {

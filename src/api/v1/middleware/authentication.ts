@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { DecodedIdToken } from "firebase-admin/auth";
 import { AuthenticationError } from "../errors/BaseError";
-import { getErrorCode, getErrorMessage } from "../utils/errorUtils";
+import { getErrorCode } from "../utils/errorUtils";
 import { AuthUser } from "../types/auth";
 import {
   getFirebaseAdminAuth,
@@ -70,14 +70,17 @@ export async function authenticate(
     if (error instanceof Error) {
       return next(
         new AuthenticationError(
-          `Unauthorized: ${getErrorMessage(error)}`,
+          "Unauthorized: Invalid token",
           getErrorCode(error)
         )
       );
     }
 
     return next(
-      new AuthenticationError("Unauthorized: Invalid token", "TOKEN_INVALID")
+      new AuthenticationError(
+        "Unauthorized: Invalid token",
+        "TOKEN_INVALID"
+      )
     );
   }
 }
