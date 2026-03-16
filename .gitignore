@@ -1,2 +1,11 @@
 node_modules/
 dist/
+.env
+.env.local
+!.env.example
+logs/
+*.log
+*firebase-adminsdk*.json
+src/config/service_account.json
+Terlinski_BackEnd_Assignment4.pdf
+BackEnd_Assignment_4.mp4
